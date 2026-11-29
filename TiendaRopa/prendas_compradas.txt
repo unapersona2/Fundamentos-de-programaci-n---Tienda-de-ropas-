@@ -1,0 +1,45 @@
+
+=== REPORTE 29/11/2026 00:09:13 ===
+N   Prenda                      Cantidad
+----------------------------------------
+1   Polo basico                        0
+2   Camisa manga larga                 0
+3   Jean clasico                       0
+4   Short deportivo                    0
+5   Gorra                              2
+6   Vestido de fiesta largo            0
+7   Vestido casual                     0
+8   Vestido de noche                   0
+9   Falda plisada                      0
+10  Blusa elegante                     0
+11  Chompa de lana                     0
+12  Casaca de jean                     0
+13  Pantalon jogger                    0
+14  Polera con capucha                 0
+15  Bufanda                            0
+16  2                                  0
+----------------------------------------
+TOTAL                                  2
+----------
+
+=== REPORTE 29/11/2026 00:25:14 ===
+N   Prenda                      Cantidad
+----------------------------------------
+1   Polo basico                        2
+2   Camisa manga larga                 0
+3   Jean clasico                       0
+4   Short deportivo                    0
+5   Gorra                              0
+6   Vestido de fiesta largo            0
+7   Vestido casual                     0
+8   Vestido de noche                   0
+9   Falda plisada                      0
+10  Blusa elegante                     0
+11  Chompa de lana                     0
+12  Casaca de jean                     0
+13  Pantalon jogger                    0
+14  Polera con capucha                 0
+15  Bufanda                            0
+----------------------------------------
+TOTAL                                  2
+----------
