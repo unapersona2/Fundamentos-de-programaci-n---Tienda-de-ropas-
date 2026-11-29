@@ -47,7 +47,8 @@ class Program
     static string archivoDatos = Path.Combine(carpeta, "datos.txt");
     static string archivoBoletas = Path.Combine(carpeta, "boletas.txt");
 
-    // Copia en memoria de las boletas sincronizada con boletas.txt.
+    // Copia en memoria de las boletas.
+    // Asi todo funciona aunque el equipo no permita guardar archivos.
     static bool archivosDisponibles = true;
     static string boletasMem = "";
 
@@ -104,10 +105,7 @@ class Program
         try
         {
             Directory.CreateDirectory(carpeta);
-            if (!File.Exists(archivoBoletas))
-            {
-                File.WriteAllText(archivoBoletas, "");
-            }
+            File.AppendAllText(archivoBoletas, "");
 
             boletasMem = File.ReadAllText(archivoBoletas);
         }
@@ -116,23 +114,6 @@ class Program
             archivosDisponibles = false;
             Console.WriteLine("Aviso: aqui no se pueden guardar archivos.");
             Console.WriteLine("Los datos se conservan solo mientras el programa este abierto.");
-        }
-    }
-
-    static void SincronizarBoletasDesdeTxt()
-    {
-        if (!archivosDisponibles || !File.Exists(archivoBoletas))
-        {
-            return;
-        }
-
-        try
-        {
-            boletasMem = File.ReadAllText(archivoBoletas);
-        }
-        catch (Exception)
-        {
-            archivosDisponibles = false;
         }
     }
 
@@ -164,12 +145,12 @@ class Program
     static int LeerEntero()
     {
         int n;
-        string texto = Console.ReadLine();
+        string texto = Console.ReadLine() ?? "";
 
         while (!int.TryParse(texto, out n))
         {
             Console.Write("Ingrese un numero valido: ");
-            texto = Console.ReadLine();
+            texto = Console.ReadLine() ?? "";
         }
 
         return n;
@@ -206,12 +187,12 @@ class Program
     static string LeerTexto(string mensaje)
     {
         Console.Write(mensaje);
-        string texto = Console.ReadLine();
+        string texto = Console.ReadLine() ?? "";
 
-        while (texto == null || texto.Trim() == "")
+        while (texto.Trim() == "")
         {
             Console.Write("No puede estar vacio. " + mensaje);
-            texto = Console.ReadLine();
+            texto = Console.ReadLine() ?? "";
         }
 
         return texto.Trim();
@@ -220,19 +201,24 @@ class Program
     static string LeerDni()
     {
         Console.Write("DNI del cliente (8 digitos): ");
-        string dni = Console.ReadLine();
+        string dni = (Console.ReadLine() ?? "").Trim();
 
-        while (dni == null || dni.Trim().Length != 8 || !SoloNumeros(dni.Trim()))
+        while (dni.Length != 8 || !SoloNumeros(dni))
         {
             Console.Write("DNI invalido. Ingrese 8 digitos: ");
-            dni = Console.ReadLine();
+            dni = (Console.ReadLine() ?? "").Trim();
         }
 
-        return dni.Trim();
+        return dni;
     }
 
     static bool SoloNumeros(string texto)
     {
+        if (string.IsNullOrEmpty(texto))
+        {
+            return false;
+        }
+
         for (int i = 0; i < texto.Length; i++)
         {
             if (texto[i] < '0' || texto[i] > '9')
@@ -242,6 +228,17 @@ class Program
         }
 
         return true;
+    }
+
+    static bool CelularValido(string celular)
+    {
+        if (string.IsNullOrWhiteSpace(celular))
+        {
+            return false;
+        }
+
+        string limpio = celular.Trim();
+        return limpio.Length == 9 && SoloNumeros(limpio);
     }
 
     static void LlenarStockInicial()
@@ -262,21 +259,9 @@ class Program
         stock[p - 1] = valor;
     }
 
+    // Agrega un nuevo bloque de estado al final de datos.txt sin borrar anteriores
     static void GuardarDatos()
     {
-        string[] lineas = new string[31];
-        lineas[0] = numBoleta.ToString();
-
-        for (int p = 0; p < 15; p++)
-        {
-            lineas[p + 1] = stock[p].ToString();
-        }
-
-        for (int p = 0; p < 15; p++)
-        {
-            lineas[p + 16] = comprada[p].ToString();
-        }
-
         if (!archivosDisponibles)
         {
             return;
@@ -284,7 +269,25 @@ class Program
 
         try
         {
-            File.WriteAllLines(archivoDatos, lineas);
+            int totalPrendas = nombres.Count;
+            List<string> bloque = new List<string>();
+            bloque.Add("=== ESTADO " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + " ===");
+            bloque.Add(numBoleta.ToString());
+            bloque.Add(totalPrendas.ToString());
+
+            for (int p = 0; p < totalPrendas; p++)
+            {
+                bloque.Add(stock[p].ToString());
+            }
+
+            for (int p = 0; p < totalPrendas; p++)
+            {
+                bloque.Add(comprada[p].ToString());
+            }
+
+            bloque.Add("--- FIN ESTADO ---");
+
+            File.AppendAllLines(archivoDatos, bloque);
         }
         catch (Exception)
         {
@@ -292,6 +295,7 @@ class Program
         }
     }
 
+    // Lee el ultimo bloque guardado en datos.txt para restaurar el estado mas reciente
     static void CargarDatos()
     {
         if (!archivosDisponibles || !File.Exists(archivoDatos))
@@ -301,52 +305,63 @@ class Program
 
         try
         {
-            string[] lineas = File.ReadAllLines(archivoDatos);
-
-            if (lineas.Length != 31)
+            string[] todasLineas = LeerLineas(File.ReadAllText(archivoDatos));
+            if (todasLineas.Length == 0)
             {
                 return;
             }
 
-            for (int i = 0; i < lineas.Length; i++)
+            int ultimoInicio = -1;
+            for (int i = todasLineas.Length - 1; i >= 0; i--)
             {
-                if (lineas[i].Contains(","))
+                if (todasLineas[i].StartsWith("=== ESTADO "))
                 {
-                    return;
+                    ultimoInicio = i;
+                    break;
                 }
             }
 
+            if (ultimoInicio == -1 || ultimoInicio + 2 >= todasLineas.Length)
+            {
+                return;
+            }
+
             int numeroGuardado;
-            if (int.TryParse(lineas[0].Trim(), out numeroGuardado) &&
-                numeroGuardado >= 1001 && numeroGuardado <= 1101)
+            if (int.TryParse(todasLineas[ultimoInicio + 1].Trim(), out numeroGuardado) &&
+                numeroGuardado >= 1001)
             {
                 numBoleta = numeroGuardado;
             }
 
-            for (int p = 0; p < 15; p++)
+            int totalPrendas;
+            if (!int.TryParse(todasLineas[ultimoInicio + 2].Trim(), out totalPrendas) ||
+                totalPrendas < 1)
             {
-                string[] partes = lineas[p + 1].Split(',');
+                return;
+            }
 
+            if (ultimoInicio + 2 + (totalPrendas * 2) >= todasLineas.Length)
+            {
+                return;
+            }
+
+            for (int p = 0; p < totalPrendas && p < stock.Count; p++)
+            {
                 int cantidad;
-                if (int.TryParse(partes[0].Trim(), out cantidad) &&
-                    cantidad >= 0 && cantidad <= 50)
+                if (int.TryParse(todasLineas[ultimoInicio + 3 + p].Trim(), out cantidad) &&
+                    cantidad >= 0)
                 {
                     stock[p] = cantidad;
                 }
             }
 
-            if (lineas.Length >= 31)
+            for (int p = 0; p < totalPrendas && p < comprada.Count; p++)
             {
-                for (int p = 0; p < 15; p++)
+                int cantidadComprada;
+                if (int.TryParse(todasLineas[ultimoInicio + 3 + totalPrendas + p].Trim(), out cantidadComprada) &&
+                    cantidadComprada >= 0)
                 {
-                    string[] partes = lineas[p + 16].Split(',');
-
-                    int cantidadComprada;
-                    if (int.TryParse(partes[0].Trim(), out cantidadComprada) &&
-                        cantidadComprada >= 0)
-                    {
-                        comprada[p] = cantidadComprada;
-                    }
+                    comprada[p] = cantidadComprada;
                 }
             }
         }
@@ -385,7 +400,7 @@ class Program
         Console.WriteLine("Tallas: XS, S, M, L, XL (se elige al comprar)");
 
         Console.WriteLine();
-        Console.WriteLine("1. Agregar nueva prenda");
+        Console.WriteLine("1. Agregar o reponer prenda");
         Console.WriteLine("0. Volver al menu principal");
         Console.Write("Elija una opcion: ");
 
@@ -395,9 +410,54 @@ class Program
         }
     }
 
+    static int BuscarIndicePrendaExistente(string entrada)
+    {
+        int num;
+        if (int.TryParse(entrada.Trim(), out num) && num >= 1 && num <= nombres.Count)
+        {
+            return num - 1;
+        }
+
+        for (int i = 0; i < nombres.Count; i++)
+        {
+            if (nombres[i].Equals(entrada.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     static void AgregarPrenda()
     {
-        string nombre = LeerTexto("Nombre de la prenda: ");
+        string entrada = LeerTexto("Numero o nombre de la prenda: ");
+        int indiceExistente = BuscarIndicePrendaExistente(entrada);
+
+        if (indiceExistente != -1)
+        {
+            double precioRegistrado = precios[indiceExistente];
+            Console.WriteLine("Prenda encontrada: " + (indiceExistente + 1) + ". " +
+                              nombres[indiceExistente] + " (Precio registrado: S/ " +
+                              precioRegistrado.ToString("0.00") + ")");
+
+            Console.Write("Confirme el precio sin IGV (S/ " + precioRegistrado.ToString("0.00") + "): ");
+            double precioIngresado;
+            while (!double.TryParse(Console.ReadLine(), out precioIngresado) ||
+                   Math.Abs(precioIngresado - precioRegistrado) > 0.0001)
+            {
+                Console.Write("El precio no coincide con el catalogo (S/ " +
+                              precioRegistrado.ToString("0.00") + "). Ingrese el precio correcto: ");
+            }
+
+            Console.Write("Cantidad a agregar al stock (1-50): ");
+            int cantAgregar = LeerCantidad();
+
+            stock[indiceExistente] += cantAgregar;
+            Console.WriteLine("Stock actualizado para '" + nombres[indiceExistente] +
+                              "'. Nuevo stock: " + stock[indiceExistente]);
+            return;
+        }
 
         Console.Write("Precio sin IGV: S/ ");
         double precio;
@@ -414,7 +474,7 @@ class Program
             s = LeerEntero();
         }
 
-        nombres.Add(nombre);
+        nombres.Add(entrada);
         precios.Add(precio);
         stock.Add(s);
         comprada.Add(0);
@@ -466,20 +526,49 @@ class Program
         string cliente = LeerTexto("Nombre del cliente: ");
         string dni = LeerDni();
 
-        string pais = LeerTexto("Pais: ");
-        string distrito = LeerTexto("Distrito: ");
+        Console.Write("Numero de celular (9 digitos): ");
+        string celular = (Console.ReadLine() ?? "").Trim();
+
+        while (!CelularValido(celular))
+        {
+            Console.Write("Ingrese el numero valido (solo 9 digitos, sin negativos): ");
+            celular = (Console.ReadLine() ?? "").Trim();
+        }
+
+        string pais = "Peru";
+
+        Console.WriteLine("Distrito:");
+        Console.WriteLine("1. San Juan de Lurigancho");
+        Console.WriteLine("2. La Victoria");
+        Console.WriteLine("3. San Borja");
+        Console.WriteLine("4. Miraflores");
+        Console.Write("Elija el distrito (1-4): ");
+        int opcionDistrito = LeerEntero();
+
+        while (opcionDistrito < 1 || opcionDistrito > 4)
+        {
+            Console.Write("Distrito invalido. Ponga el distrito enumerado (1-4): ");
+            opcionDistrito = LeerEntero();
+        }
+
+        string distrito = "San Juan de Lurigancho";
+        if (opcionDistrito == 2) distrito = "La Victoria";
+        if (opcionDistrito == 3) distrito = "San Borja";
+        if (opcionDistrito == 4) distrito = "Miraflores";
+
         string calle = LeerTexto("Nombre de la calle: ");
 
         Console.Write("Genero del cliente (1=Hombre, 2=Mujer): ");
-        int genero = LeerEntero();
+        int Genero = LeerEntero();
 
-        while (genero < 1 || genero > 2)
+        while (Genero < 1 || Genero > 2)
         {
             Console.Write("Opcion invalida. Ingrese 1=Hombre o 2=Mujer: ");
-            genero = LeerEntero();
+            Genero = LeerEntero();
         }
 
-        string textoGenero = genero == 2 ? "Mujer" : "Hombre";
+        string textoGenero = "Hombre";
+        if (Genero == 2) textoGenero = "Mujer";
 
         Console.Write("Forma de pago (1=Yape, 2=BCP): ");
         int pago = LeerEntero();
@@ -491,7 +580,9 @@ class Program
         }
 
         string fecha = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
-        string formaPago = pago == 2 ? "BCP" : "Yape";
+        string formaPago = "Yape";
+
+        if (pago == 2) formaPago = "BCP";
 
         List<int> stockAntes = new List<int>(stock);
         List<int> compradaAntes = new List<int>(comprada);
@@ -576,7 +667,8 @@ class Program
         boleta += "Fecha:    " + fecha + "\n";
         boleta += "Cliente:  " + cliente + "\n";
         boleta += "DNI:      " + dni + "\n";
-        boleta += "Genero:   " + textoGenero + "\n";
+        boleta += "Celular:  " + celular + "\n";
+        boleta += "Genero:     " + textoGenero + "\n";
         boleta += "Pais:     " + pais + "\n";
         boleta += "Distrito: " + distrito + "\n";
         boleta += "Calle:    " + calle + "\n";
@@ -637,7 +729,6 @@ class Program
 
     static void BuscarBoleta()
     {
-        SincronizarBoletasDesdeTxt();
         string[] lineas = LeerLineas(boletasMem);
 
         if (lineas.Length == 0)
@@ -812,71 +903,53 @@ class Program
         }
     }
 
+    // Agrega cada reporte al final de prendas_compradas.txt
     static void GuardarEnTxt()
     {
-        if (!archivosDisponibles)
-        {
-            Console.WriteLine("\nNo se puede guardar el archivo en este entorno.");
-            return;
-        }
-
         string rutaArchivo = Path.Combine(carpeta, "prendas_compradas.txt");
 
-        try
+        using (StreamWriter writer = new StreamWriter(rutaArchivo, append: true))
         {
-            using (StreamWriter writer = new StreamWriter(rutaArchivo))
+            writer.WriteLine();
+            writer.WriteLine("=== REPORTE " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + " ===");
+            writer.WriteLine("N".PadRight(4) + "Prenda".PadRight(26) + "Cantidad".PadLeft(10));
+            writer.WriteLine(new string('-', 40));
+
+            int totalComprado = 0;
+
+            for (int p = 0; p < nombres.Count; p++)
             {
-                writer.WriteLine("N".PadRight(4) + "Prenda".PadRight(26) + "Cantidad".PadLeft(10));
-                writer.WriteLine(new string('-', 40));
-
-                int totalComprado = 0;
-
-                for (int p = 0; p < nombres.Count; p++)
-                {
-                    totalComprado += comprada[p];
-                    writer.WriteLine((p + 1).ToString().PadRight(4) +
-                                     nombres[p].PadRight(26) +
-                                     comprada[p].ToString().PadLeft(10));
-                }
-
-                writer.WriteLine(new string('-', 40));
-                writer.WriteLine("TOTAL".PadRight(30) + totalComprado.ToString().PadLeft(10));
+                totalComprado += comprada[p];
+                writer.WriteLine((p + 1).ToString().PadRight(4) +
+                                 nombres[p].PadRight(26) +
+                                 comprada[p].ToString().PadLeft(10));
             }
 
-            Console.WriteLine("\nDatos guardados correctamente en '" + rutaArchivo + "'.");
+            writer.WriteLine(new string('-', 40));
+            writer.WriteLine("TOTAL".PadRight(30) + totalComprado.ToString().PadLeft(10));
+            writer.WriteLine("----------");
         }
-        catch (Exception ex)
-        {
-            Console.WriteLine("\nError al guardar en texto: " + ex.Message);
-        }
+
+        Console.WriteLine("\nDatos agregados correctamente en '" + rutaArchivo + "'.");
     }
 
+    // Agrega cada registro al final de prendas_compradas.bin usando FileMode.Append
     static void GuardarEnBinario()
     {
-        if (!archivosDisponibles)
-        {
-            Console.WriteLine("\nNo se puede guardar el archivo en este entorno.");
-            return;
-        }
-
         string rutaArchivo = Path.Combine(carpeta, "prendas_compradas.bin");
 
-        try
+        using (BinaryWriter writer = new BinaryWriter(File.Open(rutaArchivo, FileMode.Append)))
         {
-            using (BinaryWriter writer = new BinaryWriter(File.Open(rutaArchivo, FileMode.Create)))
-            {
-                for (int p = 0; p < nombres.Count; p++)
-                {
-                    writer.Write(nombres[p] ?? "");
-                    writer.Write(comprada[p]);
-                }
-            }
+            writer.Write(DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"));
+            writer.Write(nombres.Count);
 
-            Console.WriteLine("\nDatos guardados correctamente en '" + rutaArchivo + "'.");
+            for (int p = 0; p < nombres.Count; p++)
+            {
+                writer.Write(nombres[p] ?? "");
+                writer.Write(comprada[p]);
+            }
         }
-        catch (Exception ex)
-        {
-            Console.WriteLine("\nError al guardar en binario: " + ex.Message);
-        }
+
+        Console.WriteLine("\nDatos agregados correctamente en '" + rutaArchivo + "'.");
     }
 }
