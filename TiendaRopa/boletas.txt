@@ -1,0 +1,30 @@
+BOLETA N 1001
+Fecha:    29/11/2026 00:07
+Cliente:  andriw
+DNI:      60698589
+Celular:  123456789
+Genero:     Hombre
+Pais:     Peru
+Distrito: San Juan de Lurigancho
+Calle:    san martin
+Gorra | Talla Unica | Negro x2  S/ 50.00
+Subtotal: S/ 50.00
+IGV 18%:  S/ 9.00
+TOTAL:    S/ 59.00
+Pago:     Yape
+----------
+BOLETA N 1002
+Fecha:    29/11/2026 00:21
+Cliente:  sander
+DNI:      96858596
+Celular:  123456789
+Genero:     Hombre
+Pais:     Peru
+Distrito: San Juan de Lurigancho
+Calle:    bayobar
+Polo basico | Talla M | Blanco x2  S/ 70.00
+Subtotal: S/ 70.00
+IGV 18%:  S/ 12.60
+TOTAL:    S/ 82.60
+Pago:     Yape
+----------
